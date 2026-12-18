@@ -1,0 +1,20 @@
+# Environment & secrets
+.env
+
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Logs & OS files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local docs
+rss/
