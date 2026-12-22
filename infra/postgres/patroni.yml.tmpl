@@ -1,0 +1,39 @@
+# Patroni configuration template (activated in Phase 9 HA profile)
+scope: ${PATRONI_SCOPE}
+namespace: /relay/
+name: ${PATRONI_NAME}
+
+restapi:
+  listen: 0.0.0.0:8008
+  connect_address: ${PATRONI_CONNECT_ADDRESS}:8008
+
+etcd3:
+  hosts: ${PATRONI_ETCD3_HOSTS}
+
+bootstrap:
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+    maximum_lag_on_failover: 1048576
+    synchronous_mode: true
+    synchronous_mode_strict: false
+    postgresql:
+      use_pg_rewind: true
+      parameters:
+        max_connections: 150
+        wal_level: logical
+        shared_preload_libraries: pg_cron,pg_stat_statements
+        cron.database_name: postgres
+
+postgresql:
+  listen: 0.0.0.0:5432
+  connect_address: ${PATRONI_CONNECT_ADDRESS}:5432
+  data_dir: /var/lib/postgresql/data/pgdata
+  authentication:
+    replication:
+      username: replicator
+      password: ${PATRONI_REPLICATION_PASSWORD}
+    superuser:
+      username: postgres
+      password: ${PATRONI_SUPERUSER_PASSWORD}

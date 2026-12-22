@@ -1,5 +1,7 @@
 # Environment & secrets
 .env
+.env.*
+!.env.example
 
 # Dependencies & build outputs
 node_modules/
@@ -8,6 +10,13 @@ build/
 .turbo/
 coverage/
 *.tsbuildinfo
+
+# Infrastructure & edge tooling state
+infra/terraform/.terraform/
+*.tfstate*
+*.tfvars
+!*.tfvars.example
+.wrangler/
 
 # Logs & OS files
 *.log
