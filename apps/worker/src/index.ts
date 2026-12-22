@@ -7,7 +7,7 @@ function startWorker(): void {
   );
 
   const timer = setInterval(() => {
-    // Phase 5 will replace this heartbeat with pgmq media_jobs polling.
+    // Phase 6 replaces this stub with per-job-type pgmq queue consumers (media_image, media_video, etc.).
   }, 30_000);
 
   const shutdown = (signal: string) => {

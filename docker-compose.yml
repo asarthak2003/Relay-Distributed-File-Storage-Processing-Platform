@@ -1,11 +1,31 @@
 services:
+  postgres:
+    build:
+      context: ./infra/postgres
+    image: relay-postgres:18-local
+    container_name: relay-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-relay}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-relay_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-relay}
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - relay_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U relay -d relay']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   redis:
     image: redis:7-alpine
     container_name: relay-redis
     restart: unless-stopped
     command: ['redis-server', '--appendonly', 'yes']
     ports:
-      - '6379:6379'
+      - '127.0.0.1:6379:6379'
     volumes:
       - relay_redisdata:/data
     healthcheck:
@@ -23,11 +43,41 @@ services:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
     ports:
-      - '9000:9000'
-      - '9001:9001'
+      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:9001:9001'
     volumes:
       - relay_miniodata:/data
 
+  # --- Phase 8 Fault-Injection Profile  ---
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    container_name: relay-toxiproxy
+    profiles: ['chaos']
+    ports:
+      - '127.0.0.1:8474:8474'
+      - '127.0.0.1:15432:15432'
+      - '127.0.0.1:16379:16379'
+      - '127.0.0.1:19000:19000'
+
+  # --- Phase 1+ / 9 / 10 Placeholder Profiles (`lb`, `ha`, `shards`) ---
+  # Populated in Phase 1 (Caddy + API/Worker replicas), Phase 9 (Patroni + etcd + Sentinel),
+  # and Phase 10 (second cluster pg-b).
+  lb-placeholder:
+    image: alpine:3.21
+    profiles: ['lb']
+    command: ['sh', '-c', 'echo "LB profile is wired in Phase 1"; sleep 1']
+
+  ha-placeholder:
+    image: alpine:3.21
+    profiles: ['ha']
+    command: ['sh', '-c', 'echo "HA Patroni/etcd/Sentinel profile is wired in Phase 9"; sleep 1']
+
+  shards-placeholder:
+    image: alpine:3.21
+    profiles: ['shards']
+    command: ['sh', '-c', 'echo "Shards pg-b profile is wired in Phase 10"; sleep 1']
+
 volumes:
+  relay_pgdata:
   relay_redisdata:
   relay_miniodata:

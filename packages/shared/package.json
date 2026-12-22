@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./config": {
+      "types": "./src/config/index.ts",
+      "default": "./src/config/index.ts"
     }
   },
   "scripts": {
@@ -15,6 +19,7 @@
     "build": "tsc --noEmit"
   },
   "dependencies": {
+    "dotenv": "^16.4.7",
     "zod": "^3.24.1"
   }
 }

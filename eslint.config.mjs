@@ -12,7 +12,12 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['apps/api/**/*.ts', 'apps/worker/**/*.ts', 'packages/shared/**/*.ts'],
+    files: [
+      'apps/api/**/*.ts',
+      'apps/worker/**/*.ts',
+      'packages/shared/**/*.ts',
+      'scripts/**/*.ts',
+    ],
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.node,
