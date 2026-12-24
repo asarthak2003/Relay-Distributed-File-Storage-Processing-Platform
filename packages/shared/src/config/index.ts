@@ -50,9 +50,14 @@ const baseServiceEnvSchema = z.object({
   R2_ACCESS_KEY_ID: z.string().min(1, 'R2_ACCESS_KEY_ID is required'),
   R2_SECRET_ACCESS_KEY: z.string().min(1, 'R2_SECRET_ACCESS_KEY is required'),
   R2_BUCKET_NAME: z.string().min(1, 'R2_BUCKET_NAME is required'),
+  OTEL_SERVICE_NAME: z.string().optional(),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
   OTEL_EXPORTER_OTLP_HEADERS: z.string().optional(),
   SENTRY_DSN: z.string().url().optional(),
+  SENTRY_ENVIRONMENT: z.string().optional(),
+  RELEASE_SHA: z.string().default('dev'),
+  NODE_NAME: z.string().optional(),
+  INSTANCE_ID: z.string().optional(),
 });
 
 function withRedisRequirement<T extends z.ZodTypeAny>(schema: T) {
@@ -72,6 +77,10 @@ export const apiEnvSchema = withRedisRequirement(
   baseServiceEnvSchema.extend({
     PORT: z.coerce.number().int().positive().default(4000),
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
+    TRUSTED_PROXY_CIDRS: z
+      .string()
+      .default('127.0.0.1/32,10.20.2.0/24,172.16.0.0/12,192.168.0.0/16'),
+    SHUTDOWN_DRAIN_MS: z.coerce.number().int().nonnegative().default(10_000),
     SUPABASE_URL: z.string().url('SUPABASE_URL must be a valid URL'),
     SUPABASE_JWKS_URL: z.string().url('SUPABASE_JWKS_URL must be a valid URL'),
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
@@ -85,6 +94,8 @@ export type ApiEnv = z.infer<typeof apiEnvSchema>;
 export const workerEnvSchema = withRedisRequirement(
   baseServiceEnvSchema.extend({
     WORKER_CONCURRENCY: z.coerce.number().int().positive().default(2),
+    WORKER_HEALTH_PORT: z.coerce.number().int().positive().default(4001),
+    WORKER_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(25_000),
   }),
 );
 

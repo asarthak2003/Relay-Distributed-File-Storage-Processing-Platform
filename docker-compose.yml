@@ -48,7 +48,111 @@ services:
     volumes:
       - relay_miniodata:/data
 
-  # --- Phase 8 Fault-Injection Profile  ---
+  # --- Phase 1+ Local Load-Balanced Stack ---
+  api-1:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: relay-api:local
+    container_name: relay-api-1
+    profiles: ['lb']
+    stop_grace_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: &api_env
+      APP_ENV: local
+      NODE_ENV: production
+      PORT: 4000
+      NODE_NAME: local-docker
+      INSTANCE_ID: api-1
+      CORS_ORIGIN: http://localhost:5173,http://localhost:8080
+      SHUTDOWN_DRAIN_MS: 10000
+      DATABASE_CLUSTERS: '{"pg-a":{"primary":"postgresql://relay:relay_dev_pass@postgres:5432/relay"}}'
+      REDIS_URL: redis://redis:6379
+      REDIS_KEY_PREFIX: 'relay:local:'
+      R2_ACCOUNT_ID: local-minio
+      R2_ENDPOINT: http://minio:9000
+      R2_ACCESS_KEY_ID: minioadmin
+      R2_SECRET_ACCESS_KEY: minioadmin
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-relay-bucket}
+      SUPABASE_URL: ${SUPABASE_URL:-https://example.supabase.co}
+      SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL:-https://example.supabase.co/auth/v1/.well-known/jwks.json}
+
+  api-2:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: relay-api:local
+    container_name: relay-api-2
+    profiles: ['lb']
+    stop_grace_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *api_env
+      INSTANCE_ID: api-2
+
+  api-3:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: relay-api:local
+    container_name: relay-api-3
+    profiles: ['lb']
+    stop_grace_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *api_env
+      INSTANCE_ID: api-3
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    image: relay-worker:local
+    container_name: relay-worker-1
+    profiles: ['lb']
+    stop_grace_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: local
+      NODE_ENV: production
+      NODE_NAME: local-docker
+      INSTANCE_ID: worker-1
+      WORKER_CONCURRENCY: 2
+      WORKER_HEALTH_PORT: 4001
+      DATABASE_CLUSTERS: '{"pg-a":{"primary":"postgresql://relay:relay_dev_pass@postgres:5432/relay"}}'
+      REDIS_URL: redis://redis:6379
+      REDIS_KEY_PREFIX: 'relay:local:'
+      R2_ACCOUNT_ID: local-minio
+      R2_ENDPOINT: http://minio:9000
+      R2_ACCESS_KEY_ID: minioadmin
+      R2_SECRET_ACCESS_KEY: minioadmin
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-relay-bucket}
+
+  caddy:
+    build:
+      context: ./infra/caddy
+    image: relay-caddy:local
+    container_name: relay-caddy
+    profiles: ['lb']
+    depends_on:
+      - api-1
+      - api-2
+      - api-3
+    ports:
+      - '127.0.0.1:8080:8080'
+      - '127.0.0.1:8081:8081'
+    volumes:
+      - ./infra/node/Caddyfile.local:/etc/caddy/Caddyfile:ro
+
+  # --- Phase 8 Fault-Injection Profile (`docker compose --profile chaos up -d`) ---
   toxiproxy:
     image: ghcr.io/shopify/toxiproxy:2.9.0
     container_name: relay-toxiproxy
@@ -59,14 +163,7 @@ services:
       - '127.0.0.1:16379:16379'
       - '127.0.0.1:19000:19000'
 
-  # --- Phase 1+ / 9 / 10 Placeholder Profiles (`lb`, `ha`, `shards`) ---
-  # Populated in Phase 1 (Caddy + API/Worker replicas), Phase 9 (Patroni + etcd + Sentinel),
-  # and Phase 10 (second cluster pg-b).
-  lb-placeholder:
-    image: alpine:3.21
-    profiles: ['lb']
-    command: ['sh', '-c', 'echo "LB profile is wired in Phase 1"; sleep 1']
-
+  # --- Phase 9 / 10 Placeholder Profiles (`ha`, `shards`) ---
   ha-placeholder:
     image: alpine:3.21
     profiles: ['ha']
