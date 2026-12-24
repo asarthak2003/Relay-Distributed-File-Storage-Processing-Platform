@@ -1,0 +1,29 @@
+{
+	admin off
+}
+
+:8080 {
+	header +X-Relay-Edge-Node "local-caddy"
+
+	reverse_proxy api-1:4000 api-2:4000 api-3:4000 {
+		lb_policy least_conn
+		health_uri /v1/ready
+		health_interval 5s
+		health_timeout 2s
+		fail_duration 10s
+		lb_try_duration 3s
+		flush_interval -1
+	}
+}
+
+:8081 {
+	handle /healthz {
+		rewrite * /v1/ready
+		reverse_proxy api-1:4000 api-2:4000 api-3:4000 {
+			lb_policy least_conn
+			health_uri /v1/ready
+			health_interval 5s
+			fail_duration 10s
+		}
+	}
+}
