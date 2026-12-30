@@ -58,11 +58,20 @@ jobs:
             -e POSTGRES_DB=relay \
             -p 5432:5432 \
             relay-postgres:ci
+          ready=0
           for i in $(seq 1 30); do
-            if docker exec relay-pg-ci pg_isready -U relay -d relay; then break; fi
+            if docker exec -e PGPASSWORD=relay_dev_pass relay-pg-ci pg_isready -h 127.0.0.1 -U relay -d relay \
+              && docker exec -e PGPASSWORD=relay_dev_pass relay-pg-ci psql -h 127.0.0.1 -U relay -d relay -c "SELECT 1;" >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
             sleep 1
           done
-          docker exec relay-pg-ci psql -U relay -d relay -v ON_ERROR_STOP=1 -c "
+          if [ "$ready" -ne 1 ]; then
+            docker logs relay-pg-ci
+            exit 1
+          fi
+          docker exec -e PGPASSWORD=relay_dev_pass relay-pg-ci psql -h 127.0.0.1 -U relay -d relay -v ON_ERROR_STOP=1 -c "
             CREATE EXTENSION IF NOT EXISTS pgmq;
             CREATE EXTENSION IF NOT EXISTS ltree;
             CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -70,7 +79,7 @@ jobs:
             CREATE EXTENSION IF NOT EXISTS citext;
             CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
           "
-          docker exec relay-pg-ci psql -U relay -d postgres -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_cron;"
+          docker exec -e PGPASSWORD=relay_dev_pass relay-pg-ci psql -h 127.0.0.1 -U relay -d postgres -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_cron;"
 
       - name: Run migration runner & Squawk lint (when migrations exist)
         run: |
